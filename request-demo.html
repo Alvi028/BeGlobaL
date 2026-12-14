@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contact Us — BeGlobal</title>
+<meta name="description" content="Get in touch with BeGlobal.">
+<link rel="stylesheet" href="/assets/style.css">
+
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="/" class="brand-link">
+      <svg width="34" height="34" viewBox="0 0 34 34" fill="none">
+        <circle cx="17" cy="17" r="14.5" stroke="#0B7285" stroke-width="2.5"/>
+        <path d="M2.5 17 C 10 7.5, 24 7.5, 31.5 17 C 24 26.5, 10 26.5, 2.5 17 Z" stroke="#FF6B4A" stroke-width="2.2" fill="none"/>
+        <line x1="17" y1="2.5" x2="17" y2="31.5" stroke="#0B7285" stroke-width="1.4"/>
+      </svg>
+      <span class="brand-word"><span class="brand-be">Be</span><span class="brand-global">Global</span></span>
+    </a>
+    <nav class="main-nav">
+      <a href="/">Home</a>
+      <a href="/tenders.html">Opportunities</a>
+      <a href="/services.html">Services</a>
+      <a href="/submit-opportunity.html">Explore Business Opportunities Globally</a>
+      <a href="/register.html" class="nav-cta">Register as a Supplier</a>
+    </nav>
+    <button class="nav-toggle" aria-label="Menu" onclick="document.querySelector('.main-nav').classList.toggle('open')">&#9776;</button>
+  </div>
+</header>
+
+<main>
+
+<div class="page-wrap narrow">
+  <h1 class="heading-lg">Contact Us</h1>
+  <p class="lede">Have a question, need help preparing a submission, or want to know more about BeGlobal?
+  Tell us what you need and we'll get back to you.</p>
+
+  <form class="site-form" action="https://formspree.io/f/mqpbbqog" method="POST">
+    <label class="form-label">Name *</label>
+    <input class="form-input" type="text" name="Name" required>
+
+    <label class="form-label">Email *</label>
+    <input class="form-input" type="email" name="Email" required>
+
+    <label class="form-label">Company</label>
+    <input class="form-input" type="text" name="Company">
+
+    <label class="form-label">What would you like help with? *</label>
+    <textarea class="form-input" name="Message" rows="4" required></textarea>
+
+    <button type="submit" class="btn btn-primary form-submit">Send Message</button>
+  </form>
+</div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">BeGlobal &mdash; the one-stop shop for global business opportunities.</div>
+    <nav class="footer-links">
+      <a href="/">Home</a>
+      <a href="/tenders.html">Opportunities</a>
+      <a href="/services.html">Services</a>
+      <a href="/submit-opportunity.html">Explore Business Opportunities Globally</a>
+      <a href="/register.html">Register</a>
+      <a href="/request-demo.html">Contact Us</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="/assets/app.js"></script>
+
+</body>
+</html>
