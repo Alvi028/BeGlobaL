@@ -4,9 +4,9 @@
 body { margin:0; font-family: Inter, -apple-system, Segoe UI, Roboto, sans-serif; color: var(--ink); background: var(--bg); }
 a { color: inherit; }
 .site-header { border-bottom: 1px solid #e6ebf0; position: sticky; top: 0; background: #fff; z-index: 100; }
-.header-inner { max-width: 1120px; margin: 0 auto; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; }
-.brand-link { display: flex; align-items: center; gap: 10px; text-decoration: none; }
-.brand-word { font-weight: 800; font-size: 25px; letter-spacing: -0.3px; }
+.header-inner { max-width: 1120px; margin: 0 auto; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; }
+.brand-link { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.brand-word { font-weight: 800; font-size: 34px; letter-spacing: -0.4px; }
 .brand-be { color: var(--coral); }
 .brand-global { color: var(--ink); }
 .main-nav { display: flex; align-items: center; gap: 24px; font-size: 15px; font-weight: 500; }
