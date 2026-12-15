@@ -61,7 +61,6 @@ function applyFilters(){
   var box = document.getElementById('tender-search');
   var count = document.getElementById('tender-count');
   var q = box ? box.value.toLowerCase().trim() : '';
-  var countryFilter = document.querySelector('#cs-filter-country .cs-option.cs-option-selected');
   var countrySel = document.getElementById('cs-filter-country');
   var sectorSel = document.getElementById('cs-filter-sector');
   var countryVal = countrySel ? countrySel.getAttribute('data-current') || '' : '';
