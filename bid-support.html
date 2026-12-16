@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request Bid Support — BeGlobal</title>
+<meta name="description" content="Get help preparing your bid or proposal.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="site-header">
+  <div class="header-inner">
+    <a href="index.html" class="brand-link">
+      <svg width="52" height="52" viewBox="0 0 48 48" fill="none">
+        <defs>
+          <radialGradient id="globeGrad" cx="35%" cy="30%" r="75%">
+            <stop offset="0" stop-color="#1FC8D6"/>
+            <stop offset="55%" stop-color="#0B7285"/>
+            <stop offset="100%" stop-color="#064E5A"/>
+          </radialGradient>
+        </defs>
+        <circle cx="24" cy="24" r="21" fill="url(#globeGrad)"/>
+        <path d="M14 13c2-2 5-2 6 0 1 1 3 1 4 3 1 1 0 3-2 3-1 2-4 2-5 0-2 0-4-1-4-3-1-1 0-2 1-3z" fill="#F4E8CF" opacity="0.95"/>
+        <path d="M26 10c3-1 7 0 8 3 1 2-1 4-3 4-1 2-5 1-6-1-2-1-2-4 1-6z" fill="#F4E8CF" opacity="0.95"/>
+        <path d="M30 24c3 0 6 2 6 5-1 2-4 3-6 2-2 0-3-3-2-5 0-1 1-2 2-2z" fill="#F4E8CF" opacity="0.9"/>
+        <path d="M12 27c2-1 5 0 5 3-1 2-3 3-5 2-2 0-2-4 0-5z" fill="#F4E8CF" opacity="0.9"/>
+        <path d="M19 33c2-1 5 0 6 2-1 2-4 3-6 1-1-1-1-2 0-3z" fill="#F4E8CF" opacity="0.85"/>
+        <ellipse cx="24" cy="24" rx="21" ry="9" stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.9" fill="none"/>
+        <ellipse cx="24" cy="24" rx="21" ry="15.5" stroke="#ffffff" stroke-opacity="0.35" stroke-width="0.8" fill="none"/>
+        <line x1="24" y1="3" x2="24" y2="45" stroke="#ffffff" stroke-opacity="0.45" stroke-width="0.9"/>
+        <ellipse cx="24" cy="24" rx="9" ry="21" stroke="#ffffff" stroke-opacity="0.3" stroke-width="0.8" fill="none"/>
+        <circle cx="24" cy="24" r="21" fill="none" stroke="#FF6B4A" stroke-width="2.4"/>
+      </svg>
+      <span class="brand-word"><span class="brand-be">Be</span><span class="brand-global">Global</span></span>
+    </a>
+    <nav class="main-nav">
+      <a href="index.html">Home</a>
+      <a href="tenders.html">Opportunities</a>
+      <a href="services.html">Services</a>
+      <a href="explore.html">Explore Globally</a>
+      <a href="register.html" class="nav-cta">Register as a Supplier</a>
+    </nav>
+    <button class="nav-toggle" aria-label="Menu" onclick="document.querySelector('.main-nav').classList.toggle('open')">&#9776;</button>
+  </div>
+</header>
+
+<main>
+
+<div class="page-wrap narrow">
+  <h1 class="heading-lg">Request Bid Support</h1>
+  <p class="lede">Tell us which opportunity you're bidding on and what help you need &mdash; proposal writing,
+  pricing, document preparation, or a full review before you submit. Our team will get back to you.</p>
+
+  <form class="site-form" action="https://formspree.io/f/mqpbbqog" method="POST">
+    <input type="hidden" name="Request_Type" value="Bid Support">
+
+    <label class="form-label">Company / Firm Name *</label>
+    <input class="form-input" type="text" name="Name" required>
+
+    <label class="form-label">Email *</label>
+    <input class="form-input" type="email" name="Email" required>
+
+    <label class="form-label">Which opportunity are you bidding on?</label>
+    <input class="form-input" type="text" name="Company" placeholder="Title, reference number, or link">
+
+    <label class="form-label">What do you need help with? *</label>
+    <textarea class="form-input" name="Message" rows="4" required placeholder="e.g. proposal writing, pricing, document checklist, full review before submission"></textarea>
+
+    <button type="submit" class="btn btn-primary form-submit">Send Request</button>
+  </form>
+</div>
+
+</main>
+
+<footer class="site-footer">
+  <div class="footer-inner">
+    <div class="footer-brand">BeGlobal &mdash; the one-stop shop for global business opportunities.</div>
+    <nav class="footer-links">
+      <a href="index.html">Home</a>
+      <a href="tenders.html">Opportunities</a>
+      <a href="services.html">Services</a>
+      <a href="explore.html">Explore Business Opportunities Globally</a>
+      <a href="submit-opportunity.html">Submit an Opportunity</a>
+      <a href="register.html">Register</a>
+      <a href="request-demo.html">Contact Us</a>
+    </nav>
+  </div>
+</footer>
+
+<script src="assets/app.js"></script>
+</body>
+</html>
