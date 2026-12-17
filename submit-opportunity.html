@@ -49,21 +49,21 @@
 
 <div class="page-wrap narrow">
   <h1 class="heading-lg">Submit an Opportunity</h1>
-  <p class="lede">Represent a buyer or an agency with an opportunity to fill? Submit it here and our team
+  <p class="lede">Represent a buyer or a purchaser with an opportunity to fill? Submit it here and our team
   will review it before it reaches our network of registered suppliers.</p>
 
-  <form class="site-form" action="https://formspree.io/f/xvkrrang" method="POST">
+  <form class="site-form" action="https://formspree.io/f/xvkrrang" method="POST" enctype="multipart/form-data">
     <label class="form-label">Organization Name *</label>
     <input class="form-input" type="text" name="Organization_Name" required>
 
     <label class="form-label">Contact Email *</label>
     <input class="form-input" type="email" name="Contact_Email" required>
 
-    <label class="form-label">Tender Title *</label>
-    <input class="form-input" type="text" name="Tender_Title" required>
+    <label class="form-label">Tender Title (optional)</label>
+    <input class="form-input" type="text" name="Tender_Title">
 
-    <label class="form-label">Description *</label>
-    <textarea class="form-input" name="Description" rows="5" required></textarea>
+    <label class="form-label">Description (optional)</label>
+    <textarea class="form-input" name="Description" rows="5"></textarea>
 
     <label class="form-label">Country</label>
     <input class="form-input" type="text" name="Country">
@@ -76,6 +76,13 @@
 
     <label class="form-label">Link to full details (if any)</label>
     <input class="form-input" type="url" name="Source_Link" placeholder="https://">
+
+    <label class="form-label">Relevant documents (optional)</label>
+    <div class="file-drop" id="submit-file-drop">
+      <input type="file" name="Attachments" id="submit-file-input" class="file-drop-input" multiple>
+      <div class="file-drop-label">Drag &amp; drop files here, or click to browse from your computer</div>
+      <div class="file-drop-list" id="submit-file-list"></div>
+    </div>
 
     <button type="submit" class="btn btn-primary form-submit">Submit for Review</button>
   </form>
@@ -97,6 +104,7 @@
     </nav>
   </div>
 </footer>
+
 
 <script src="assets/app.js"></script>
 </body>

@@ -172,6 +172,186 @@ function initOppModal(){
   }
 }
 
-function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); }
+function initFileDropZones(){
+  document.querySelectorAll('.file-drop').forEach(function(zone){
+    var input = zone.querySelector('.file-drop-input');
+    var list = zone.querySelector('.file-drop-list');
+    if (!input) return;
+    function renderList(){
+      list.innerHTML = '';
+      Array.prototype.forEach.call(input.files, function(f){
+        var d = document.createElement('div');
+        d.textContent = f.name;
+        list.appendChild(d);
+      });
+    }
+    input.addEventListener('change', renderList);
+    zone.addEventListener('dragover', function(e){ e.preventDefault(); zone.classList.add('file-drop-dragover'); });
+    zone.addEventListener('dragleave', function(){ zone.classList.remove('file-drop-dragover'); });
+    zone.addEventListener('drop', function(e){
+      e.preventDefault();
+      zone.classList.remove('file-drop-dragover');
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+        input.files = e.dataTransfer.files;
+        renderList();
+      }
+    });
+  });
+}
+
+/* ---- supplier accounts (Supabase) - gates the opportunity modal's "View further information" link
+   behind a verified account. Does nothing at all if SUPABASE_URL/SUPABASE_ANON_KEY aren't set (see
+   the config block near the top of lbdb.py) - the site behaves exactly as before in that case. ---- */
+var sbClient = null;
+var sbLoggedIn = false;
+
+function initSupabaseAuth(){
+  if (!(window.SUPABASE_URL && window.SUPABASE_ANON_KEY && window.supabase)) return;
+  sbClient = window.supabase.createClient(window.SUPABASE_URL, window.SUPABASE_ANON_KEY);
+
+  sbClient.auth.getSession().then(function(res){
+    sbLoggedIn = !!(res && res.data && res.data.session);
+    maybeResumePendingOpportunity();
+  });
+  sbClient.auth.onAuthStateChange(function(event, session){
+    sbLoggedIn = !!session;
+    if (event === 'SIGNED_IN') maybeResumePendingOpportunity();
+  });
+
+  var link = document.getElementById('opp-modal-link');
+  if (link) {
+    link.addEventListener('click', function(e){
+      if (sbLoggedIn) return;
+      e.preventDefault();
+      var titleEl = document.getElementById('opp-modal-title');
+      try {
+        localStorage.setItem('beglobal_pending_url', link.href);
+        localStorage.setItem('beglobal_pending_title', titleEl ? titleEl.textContent : '');
+      } catch (err) {}
+      closeOppModal();
+      openAuthModal();
+    });
+  }
+  initAuthModalControls();
+}
+
+function openAuthModal(){
+  var overlay = document.getElementById('auth-modal-overlay');
+  if (!overlay) return;
+  showAuthPane('register');
+  overlay.classList.add('opp-modal-open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeAuthModal(){
+  var overlay = document.getElementById('auth-modal-overlay');
+  if (!overlay) return;
+  overlay.classList.remove('opp-modal-open');
+  document.body.style.overflow = '';
+}
+
+function showAuthPane(name){
+  ['register', 'login', 'sent'].forEach(function(p){
+    var el = document.getElementById('auth-pane-' + p);
+    if (el) el.style.display = (p === name) ? '' : 'none';
+  });
+}
+
+function initAuthModalControls(){
+  var overlay = document.getElementById('auth-modal-overlay');
+  if (!overlay) return;
+  overlay.addEventListener('click', function(e){ if (e.target === overlay) closeAuthModal(); });
+  var closeBtn = document.getElementById('auth-modal-close');
+  if (closeBtn) closeBtn.addEventListener('click', closeAuthModal);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAuthModal(); });
+
+  var showLogin = document.getElementById('auth-show-login');
+  if (showLogin) showLogin.addEventListener('click', function(e){ e.preventDefault(); showAuthPane('login'); });
+  var showRegister = document.getElementById('auth-show-register');
+  if (showRegister) showRegister.addEventListener('click', function(e){ e.preventDefault(); showAuthPane('register'); });
+
+  var regForm = document.getElementById('auth-register-form');
+  if (regForm) regForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var errEl = document.getElementById('auth-register-error');
+    var btn = document.getElementById('auth-register-submit');
+    errEl.textContent = '';
+    var fd = new FormData(regForm);
+    var email = fd.get('email');
+    if (!email) return;
+    var country = (document.getElementById('field-auth-country') || {}).value || '';
+    var btype = (document.getElementById('field-auth-btype') || {}).value || '';
+    var sector = (document.getElementById('field-auth-sector') || {}).value || '';
+    if (!country) {
+      errEl.textContent = 'Please choose your country.';
+      return;
+    }
+    var meta = { country: country, business_type: btype, sector: sector };
+    ['company_name', 'contact_person', 'phone', 'address', 'products', 'years_in_business',
+     'annual_turnover', 'employees', 'website', 'coverage', 'certifications', 'key_clients',
+     'past_projects', 'preferred_opp_type'].forEach(function(k){ meta[k] = fd.get(k) || ''; });
+    meta.consent = !!fd.get('consent');
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    sbClient.auth.signInWithOtp({
+      email: email,
+      options: { data: meta, emailRedirectTo: window.location.href, shouldCreateUser: true }
+    }).then(function(res){
+      btn.disabled = false;
+      btn.textContent = 'Create account & continue';
+      if (res.error) { errEl.textContent = res.error.message || 'Something went wrong - please try again.'; return; }
+      document.getElementById('auth-sent-email').textContent = email;
+      showAuthPane('sent');
+    });
+  });
+
+  var loginForm = document.getElementById('auth-login-form');
+  if (loginForm) loginForm.addEventListener('submit', function(e){
+    e.preventDefault();
+    var errEl = document.getElementById('auth-login-error');
+    errEl.textContent = '';
+    var fd = new FormData(loginForm);
+    var email = fd.get('email');
+    if (!email) return;
+    sbClient.auth.signInWithOtp({
+      email: email,
+      options: { emailRedirectTo: window.location.href, shouldCreateUser: true }
+    }).then(function(res){
+      if (res.error) { errEl.textContent = res.error.message || 'Something went wrong - please try again.'; return; }
+      document.getElementById('auth-sent-email').textContent = email;
+      showAuthPane('sent');
+    });
+  });
+}
+
+function maybeResumePendingOpportunity(){
+  if (!sbLoggedIn) return;
+  var url, title;
+  try {
+    url = localStorage.getItem('beglobal_pending_url');
+    title = localStorage.getItem('beglobal_pending_title');
+  } catch (err) { return; }
+  if (!url) return;
+  try {
+    localStorage.removeItem('beglobal_pending_url');
+    localStorage.removeItem('beglobal_pending_title');
+  } catch (err) {}
+  var b = document.createElement('div');
+  b.className = 'resume-banner';
+  var strong = document.createElement('strong');
+  strong.textContent = title || 'the opportunity';
+  var span = document.createElement('span');
+  span.textContent = "You're verified! Continue to ";
+  span.appendChild(strong);
+  span.appendChild(document.createTextNode(': '));
+  var a = document.createElement('a');
+  a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.className = 'btn btn-primary';
+  a.textContent = 'Open it \u2192';
+  b.appendChild(span);
+  b.appendChild(a);
+  document.body.appendChild(b);
+}
+
+function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); initFileDropZones(); initSupabaseAuth(); }
 if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
 })();
