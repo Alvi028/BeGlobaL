@@ -69,63 +69,178 @@ function initCustomSelects(){
   });
 }
 
+var TENDER_PAGE_SIZE = 50;
+var tenderFilteredCards = [];   // cards currently matching the search/filters, in document order
+var tenderCurrentPage = 1;
+
+function checkedFilterValues(key){
+  // every checked box's value within one sidebar group - an empty set means 'no restriction',
+  // a non-empty set means 'match ANY of these' (checking two countries shows opportunities from
+  // either one, not just their intersection)
+  var group = document.querySelector('.filter-group[data-filter-key="' + key + '"]');
+  var vals = [];
+  if (group) group.querySelectorAll('input[type=checkbox]:checked').forEach(function(cb){ vals.push(cb.value); });
+  return vals;
+}
+
 function applyFilters(){
   var grid = document.getElementById('tender-grid');
   if (!grid) return;
   var box = document.getElementById('tender-search');
-  var count = document.getElementById('tender-count');
   var q = box ? box.value.toLowerCase().trim() : '';
-  var countrySel = document.getElementById('cs-filter-country');
-  var sectorSel = document.getElementById('cs-filter-sector');
-  var typeSel = document.getElementById('cs-filter-opptype');
-  var countryVal = countrySel ? countrySel.getAttribute('data-current') || '' : '';
-  var sectorVal = sectorSel ? sectorSel.getAttribute('data-current') || '' : '';
-  var typeVal = typeSel ? typeSel.getAttribute('data-current') || '' : '';
-  var cards = grid.querySelectorAll('.tender-card');
-  var shown = 0;
-  cards.forEach(function(c){
+  var countryVals = checkedFilterValues('country');
+  var sectorVals = checkedFilterValues('sector');
+  var typeVals = checkedFilterValues('opptype');
+  var agencyVals = checkedFilterValues('agency');
+  var platformVals = checkedFilterValues('platform');
+  var pubFrom = (document.getElementById('tender-published-from') || {}).value || '';
+  var pubTo = (document.getElementById('tender-published-to') || {}).value || '';
+  var ddlFrom = (document.getElementById('tender-deadline-from') || {}).value || '';
+  var ddlTo = (document.getElementById('tender-deadline-to') || {}).value || '';
+  var cards = Array.prototype.slice.call(grid.querySelectorAll('.tender-card'));
+  tenderFilteredCards = cards.filter(function(c){
     var hay = c.getAttribute('data-search') || '';
+    var identified = c.getAttribute('data-identified') || '';
+    var deadlineIso = c.getAttribute('data-deadline-iso') || '';
     var matchQ = !q || hay.indexOf(q) !== -1;
-    var matchCountry = !countryVal || c.getAttribute('data-country') === countryVal;
-    var matchSector = !sectorVal || c.getAttribute('data-sector') === sectorVal;
-    var matchType = !typeVal || c.getAttribute('data-opptype') === typeVal;
-    var match = matchQ && matchCountry && matchSector && matchType;
-    c.style.display = match ? '' : 'none';
-    if (match) shown++;
+    var matchCountry = !countryVals.length || countryVals.indexOf(c.getAttribute('data-country')) !== -1;
+    var matchSector = !sectorVals.length || sectorVals.indexOf(c.getAttribute('data-sector')) !== -1;
+    var matchType = !typeVals.length || typeVals.indexOf(c.getAttribute('data-opptype')) !== -1;
+    var matchAgency = !agencyVals.length || agencyVals.indexOf(c.getAttribute('data-agency')) !== -1;
+    var matchPlatform = !platformVals.length || platformVals.indexOf(c.getAttribute('data-platform')) !== -1;
+    var matchPubFrom = !pubFrom || (identified !== '' && identified >= pubFrom);
+    var matchPubTo = !pubTo || (identified !== '' && identified <= pubTo);
+    var matchDdlFrom = !ddlFrom || (deadlineIso !== '' && deadlineIso >= ddlFrom);
+    var matchDdlTo = !ddlTo || (deadlineIso !== '' && deadlineIso <= ddlTo);
+    return matchQ && matchCountry && matchSector && matchType && matchAgency && matchPlatform
+      && matchPubFrom && matchPubTo && matchDdlFrom && matchDdlTo;
   });
-  if (count) count.textContent = shown.toLocaleString() + ' of ' + cards.length.toLocaleString() + ' opportunities shown';
+  tenderCurrentPage = 1;   // a changed search/filter always starts back at page 1
+  renderTenderPage();
 }
 
-function selectFilterValue(selId, value){
-  var sel = document.getElementById(selId);
-  if (!sel || !value) return;
-  sel.setAttribute('data-current', value);
-  var label = sel.querySelector('.cs-trigger-label');
-  var match = null;
-  sel.querySelectorAll('.cs-option').forEach(function(opt){
-    if (opt.getAttribute('data-value') === value) match = opt;
+function renderTenderPage(){
+  var grid = document.getElementById('tender-grid');
+  if (!grid) return;
+  var count = document.getElementById('tender-count');
+  var allCards = grid.querySelectorAll('.tender-card');
+  var totalPages = Math.max(1, Math.ceil(tenderFilteredCards.length / TENDER_PAGE_SIZE));
+  if (tenderCurrentPage > totalPages) tenderCurrentPage = totalPages;
+  var start = (tenderCurrentPage - 1) * TENDER_PAGE_SIZE;
+  var onThisPage = tenderFilteredCards.slice(start, start + TENDER_PAGE_SIZE);
+  allCards.forEach(function(c){ c.style.display = 'none'; });
+  onThisPage.forEach(function(c){ c.style.display = ''; });
+  if (count) {
+    count.textContent = tenderFilteredCards.length.toLocaleString() + ' of ' + allCards.length.toLocaleString() + ' opportunities shown'
+      + (totalPages > 1 ? (' \u2014 page ' + tenderCurrentPage + ' of ' + totalPages) : '');
+  }
+  renderTenderPagination(totalPages);
+}
+
+function renderTenderPagination(totalPages){
+  var el = document.getElementById('tender-pagination');
+  if (!el) return;
+  if (totalPages <= 1) { el.innerHTML = ''; return; }
+  var pages = [];
+  var maxButtons = 7;
+  if (totalPages <= maxButtons) {
+    for (var i = 1; i <= totalPages; i++) pages.push(i);
+  } else {
+    pages.push(1);
+    var from = Math.max(2, tenderCurrentPage - 2), to = Math.min(totalPages - 1, tenderCurrentPage + 2);
+    if (from > 2) pages.push('...');
+    for (var i = from; i <= to; i++) pages.push(i);
+    if (to < totalPages - 1) pages.push('...');
+    pages.push(totalPages);
+  }
+  var html = '<button type="button" class="page-btn" data-page="prev"' + (tenderCurrentPage === 1 ? ' disabled' : '') + '>\u2190 Previous</button>';
+  pages.forEach(function(p){
+    html += (p === '...')
+      ? '<span class="page-ellipsis">\u2026</span>'
+      : '<button type="button" class="page-btn' + (p === tenderCurrentPage ? ' page-btn-active' : '') + '" data-page="' + p + '">' + p + '</button>';
   });
-  if (label && match) { label.textContent = match.textContent; label.classList.add('cs-trigger-label-filled'); }
+  html += '<button type="button" class="page-btn" data-page="next"' + (tenderCurrentPage === totalPages ? ' disabled' : '') + '>Next \u2192</button>';
+  el.innerHTML = html;
+  el.querySelectorAll('.page-btn').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      if (btn.disabled) return;
+      var p = btn.getAttribute('data-page');
+      if (p === 'prev') tenderCurrentPage = Math.max(1, tenderCurrentPage - 1);
+      else if (p === 'next') tenderCurrentPage = Math.min(totalPages, tenderCurrentPage + 1);
+      else tenderCurrentPage = parseInt(p, 10);
+      renderTenderPage();
+      var grid = document.getElementById('tender-grid');
+      if (grid) grid.scrollIntoView({behavior: 'smooth', block: 'start'});
+    });
+  });
+}
+
+function checkFilterValue(key, value){
+  if (!value) return;
+  var group = document.querySelector('.filter-group[data-filter-key="' + key + '"]');
+  if (!group) return;
+  var cb = group.querySelector('input[type=checkbox][value="' + CSS.escape(value) + '"]');
+  if (cb) { cb.checked = true; revealFilterOption(cb); }
+}
+
+function revealFilterOption(cb){
+  // a pre-checked box (from a URL param) might be one of the 'See More +' options - make sure
+  // it's actually visible, not sitting hidden behind the collapsed extra list
+  var label = cb.closest('.filter-checkbox');
+  if (label && label.classList.contains('filter-option-extra')) {
+    var group = label.closest('.filter-group');
+    var btn = group ? group.querySelector('.filter-see-more') : null;
+    if (btn) btn.click();
+  }
+}
+
+function initFilterSidebar(){
+  document.querySelectorAll('.filter-group').forEach(function(group){
+    group.querySelectorAll('input[type=checkbox]').forEach(function(cb){
+      cb.addEventListener('change', applyFilters);
+    });
+    var seeMore = group.querySelector('.filter-see-more');
+    if (seeMore) seeMore.addEventListener('click', function(){
+      group.querySelectorAll('.filter-option-extra').forEach(function(el){ el.style.display = 'flex'; });
+      seeMore.style.display = 'none';
+    });
+    var head = group.querySelector('.filter-group-head');
+    if (head) head.addEventListener('click', function(){ group.classList.toggle('filter-group-collapsed'); });
+  });
+  var clearAll = document.getElementById('sidebar-clear-all');
+  if (clearAll) clearAll.addEventListener('click', function(e){
+    e.preventDefault();
+    document.querySelectorAll('.filter-group input[type=checkbox]').forEach(function(cb){ cb.checked = false; });
+    var search = document.getElementById('tender-search');
+    if (search) search.value = '';
+    ['tender-published-from', 'tender-published-to', 'tender-deadline-from', 'tender-deadline-to'].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) el.value = '';
+    });
+    applyFilters();
+  });
 }
 
 function initTenderFilters(){
   var search = document.getElementById('tender-search');
   if (search) search.addEventListener('input', applyFilters);
-  ['cs-filter-country', 'cs-filter-sector', 'cs-filter-opptype'].forEach(function(id){
-    var sel = document.getElementById(id);
-    if (!sel) return;
-    sel.querySelectorAll('.cs-option').forEach(function(opt){
-      opt.addEventListener('click', function(){
-        sel.setAttribute('data-current', opt.getAttribute('data-value'));
-      });
-    });
+  initFilterSidebar();
+  ['tender-published-from', 'tender-published-to', 'tender-deadline-from', 'tender-deadline-to'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.addEventListener('change', applyFilters);
   });
   try {
     var params = new URLSearchParams(window.location.search);
-    if (params.get('country')) selectFilterValue('cs-filter-country', params.get('country'));
-    if (params.get('sector')) selectFilterValue('cs-filter-sector', params.get('sector'));
-    if (params.get('type')) selectFilterValue('cs-filter-opptype', params.get('type'));
+    if (params.get('country')) checkFilterValue('country', params.get('country'));
+    if (params.get('sector')) checkFilterValue('sector', params.get('sector'));
+    if (params.get('type')) checkFilterValue('opptype', params.get('type'));
+    if (params.get('agency')) checkFilterValue('agency', params.get('agency'));
+    if (params.get('platform')) checkFilterValue('platform', params.get('platform'));
     if (params.get('q') && search) search.value = params.get('q');
+    ['published_from', 'published_to', 'deadline_from', 'deadline_to'].forEach(function(name){
+      var el = document.getElementById('tender-' + name.replace('_', '-'));
+      if (el && params.get(name)) el.value = params.get(name);
+    });
   } catch (e) {}
   applyFilters();
 }
@@ -143,6 +258,8 @@ function openOppModal(idx){
   document.getElementById('opp-modal-country').textContent = t.country || 'Not specified';
   document.getElementById('opp-modal-sector').textContent = t.sector || 'Not specified';
   document.getElementById('opp-modal-type').textContent = t.opp_type_label || 'Not specified';
+  document.getElementById('opp-modal-platform').textContent = t.platform || 'Not specified';
+  document.getElementById('opp-modal-published').textContent = t.published_fmt || 'Not specified';
   document.getElementById('opp-modal-deadline').textContent = t.deadline_fmt || 'Not specified';
   document.getElementById('opp-modal-link').href = t.url;
   overlay.classList.add('opp-modal-open');
@@ -352,6 +469,58 @@ function maybeResumePendingOpportunity(){
   document.body.appendChild(b);
 }
 
-function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); initFileDropZones(); initSupabaseAuth(); }
+function initExploreChipSearch(){
+  document.querySelectorAll('.explore-search').forEach(function(input){
+    var key = input.getAttribute('data-section');
+    var box = document.getElementById('explore-chips-' + key);
+    var empty = document.getElementById('explore-empty-' + key);
+    var emptyQ = empty ? empty.querySelector('.explore-empty-q') : null;
+    var emptyLink = document.getElementById('explore-empty-link-' + key);
+    if (!box) return;
+    var chips = Array.prototype.slice.call(box.querySelectorAll('.explore-chip'));
+    function render(){
+      var q = input.value.toLowerCase().trim();
+      var shown = 0;
+      chips.forEach(function(c){
+        var label = c.getAttribute('data-chip-label') || '';
+        var isExtra = c.classList.contains('chip-extra') && !c.classList.contains('chip-extra-shown');
+        var match = q ? label.indexOf(q) !== -1 : !isExtra;
+        // explicit value, not '' - clearing the inline style would just fall back to the
+        // .chip-extra{display:none} stylesheet rule instead of actually showing the chip
+        c.style.display = match ? 'inline-flex' : 'none';
+        if (match) shown++;
+      });
+      if (empty) empty.classList.toggle('explore-empty-visible', q !== '' && shown === 0);
+      if (emptyQ) emptyQ.textContent = input.value.trim();
+      if (emptyLink) emptyLink.href = 'tenders.html?q=' + encodeURIComponent(input.value.trim());
+    }
+    input.addEventListener('input', render);
+    render();
+  });
+  document.querySelectorAll('.chip-show-all').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var key = btn.getAttribute('data-section');
+      var box = document.getElementById('explore-chips-' + key);
+      if (box) box.querySelectorAll('.chip-extra').forEach(function(c){ c.classList.add('chip-extra-shown'); c.style.display = 'inline-flex'; });
+      btn.style.display = 'none';
+    });
+  });
+}
+
+function initExploreDateForm(){
+  var form = document.getElementById('explore-date-form');
+  if (!form) return;
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var params = new URLSearchParams();
+    ['published_from', 'published_to', 'deadline_from', 'deadline_to'].forEach(function(name){
+      var el = form.querySelector('[name="' + name + '"]');
+      if (el && el.value) params.set(name, el.value);
+    });
+    window.location.href = 'tenders.html' + (params.toString() ? ('?' + params.toString()) : '');
+  });
+}
+
+function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); initFileDropZones(); initSupabaseAuth(); initExploreChipSearch(); initExploreDateForm(); }
 if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
 })();
