@@ -115,6 +115,16 @@ function applyFilters(){
     return matchQ && matchCountry && matchSector && matchType && matchAgency && matchPlatform
       && matchPubFrom && matchPubTo && matchDdlFrom && matchDdlTo;
   });
+  // Always show the soonest-closing opportunities first, never in whatever order they happened to be
+  // added - a card with no known deadline sorts to the end rather than (wrongly) first.
+  tenderFilteredCards.sort(function(a, b){
+    var da = a.getAttribute('data-deadline-iso') || '';
+    var db = b.getAttribute('data-deadline-iso') || '';
+    if (!da && !db) return 0;
+    if (!da) return 1;
+    if (!db) return -1;
+    return da < db ? -1 : (da > db ? 1 : 0);
+  });
   tenderCurrentPage = 1;   // a changed search/filter always starts back at page 1
   renderTenderPage();
 }
@@ -129,7 +139,10 @@ function renderTenderPage(){
   var start = (tenderCurrentPage - 1) * TENDER_PAGE_SIZE;
   var onThisPage = tenderFilteredCards.slice(start, start + TENDER_PAGE_SIZE);
   allCards.forEach(function(c){ c.style.display = 'none'; });
-  onThisPage.forEach(function(c){ c.style.display = ''; });
+  // Re-append in sorted order: a CSS grid lays its children out in DOM order, not in whatever order
+  // this array happens to be in, and appendChild on a node already in the document moves it rather
+  // than duplicating it - so this is what actually makes the soonest-deadline-first sort visible.
+  onThisPage.forEach(function(c){ c.style.display = ''; grid.appendChild(c); });
   if (count) {
     count.textContent = tenderFilteredCards.length.toLocaleString() + ' of ' + allCards.length.toLocaleString() + ' opportunities shown'
       + (totalPages > 1 ? (' \u2014 page ' + tenderCurrentPage + ' of ' + totalPages) : '');
@@ -190,7 +203,7 @@ function revealFilterOption(cb){
   if (label && label.classList.contains('filter-option-extra')) {
     var group = label.closest('.filter-group');
     var btn = group ? group.querySelector('.filter-see-more') : null;
-    if (btn) btn.click();
+    if (btn && !btn.classList.contains('filter-see-more-expanded')) btn.click();
   }
 }
 
@@ -201,8 +214,18 @@ function initFilterSidebar(){
     });
     var seeMore = group.querySelector('.filter-see-more');
     if (seeMore) seeMore.addEventListener('click', function(){
-      group.querySelectorAll('.filter-option-extra').forEach(function(el){ el.style.display = 'flex'; });
-      seeMore.style.display = 'none';
+      var expanded = seeMore.classList.toggle('filter-see-more-expanded');
+      group.querySelectorAll('.filter-option-extra').forEach(function(el){
+        el.style.display = expanded ? 'flex' : 'none';
+      });
+      seeMore.textContent = expanded
+        ? seeMore.getAttribute('data-less-label')
+        : seeMore.getAttribute('data-more-label');
+      if (!expanded) {
+        // collapsing: if any now-hidden option was checked, keep the filter active but bring the
+        // view back to the top of this group so the user isn't left looking at blank space
+        group.scrollIntoView({ block: 'nearest' });
+      }
     });
     var head = group.querySelector('.filter-group-head');
     if (head) head.addEventListener('click', function(){ group.classList.toggle('filter-group-collapsed'); });
@@ -350,6 +373,52 @@ function initSupabaseAuth(){
     });
   }
   initAuthModalControls();
+  initRegisterPageForm();
+}
+
+function initRegisterPageForm(){
+  // The main "Register as a Supplier" page's own form (separate page from the opportunity-detail
+  // gate's modal, but the same Supabase sign-up call and the same suppliers table underneath).
+  var form = document.getElementById('register-page-form');
+  if (!form) return;
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var errEl = document.getElementById('register-page-error');
+    var btn = document.getElementById('register-page-submit');
+    errEl.textContent = '';
+    var fd = new FormData(form);
+    var email = fd.get('email');
+    if (!email) return;
+    var country = (document.getElementById('field-regpage-country') || {}).value || '';
+    var btype = (document.getElementById('field-regpage-btype') || {}).value || '';
+    var sector = (document.getElementById('field-regpage-sector') || {}).value || '';
+    if (!country) {
+      errEl.textContent = 'Please choose your country.';
+      return;
+    }
+    var meta = { country: country, business_type: btype, sector: sector };
+    ['company_name', 'contact_person', 'phone', 'address', 'products', 'years_in_business',
+     'annual_turnover', 'employees', 'website', 'coverage', 'certifications', 'key_clients',
+     'past_projects', 'preferred_opp_type'].forEach(function(k){ meta[k] = fd.get(k) || ''; });
+    meta.consent = !!fd.get('consent');
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+    sbClient.auth.signInWithOtp({
+      email: email,
+      options: { data: meta, emailRedirectTo: window.location.href, shouldCreateUser: true }
+    }).then(function(res){
+      btn.disabled = false;
+      btn.textContent = 'Submit Registration';
+      if (res.error) { errEl.textContent = res.error.message || 'Something went wrong - please try again.'; return; }
+      form.style.display = 'none';
+      var sent = document.getElementById('register-page-sent');
+      if (sent) {
+        sent.style.display = '';
+        var emailEl = document.getElementById('register-page-sent-email');
+        if (emailEl) emailEl.textContent = email;
+      }
+    });
+  });
 }
 
 function openAuthModal(){
@@ -521,6 +590,19 @@ function initExploreDateForm(){
   });
 }
 
-function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); initFileDropZones(); initSupabaseAuth(); initExploreChipSearch(); initExploreDateForm(); }
+function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); initFileDropZones(); initSupabaseAuth(); initExploreChipSearch(); initExploreDateForm(); initAgencyTicker(); }
+
+function initAgencyTicker(){
+  var track = document.getElementById('agency-ticker-track');
+  var data = window.BEGLOBAL_AGENCY_TICKER;
+  if (!track || !data || !data.length) return;
+  var span = document.createElement('span');
+  var items = data.map(function(d){
+    span.textContent = d[0] + ' (' + Number(d[1]).toLocaleString() + ')';
+    return '<span class="agency-ticker-item">' + span.innerHTML + '</span>';
+  }).join('');
+  // Duplicated once back-to-back so the continuous -50% translateX loop has no visible seam.
+  track.innerHTML = items + items;
+}
 if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
 })();
