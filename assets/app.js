@@ -207,6 +207,30 @@ function revealFilterOption(cb){
   }
 }
 
+function initFilterSearchBoxes(){
+  // The "Type to search..." box that sits above a long filter list (Country, Procuring Agency, etc.)
+  // - filters the checkbox options themselves (not the opportunities), so a long list doesn't need
+  // scrolling or "See More" to find one entry. Same live-filter approach as the Explore page's chip search.
+  document.querySelectorAll('.filter-search-box').forEach(function(input){
+    var group = input.closest('.filter-group');
+    if (!group) return;
+    var rows = Array.prototype.slice.call(group.querySelectorAll('.filter-checkbox'));
+    var seeMore = group.querySelector('.filter-see-more');
+    function render(){
+      var q = input.value.toLowerCase().trim();
+      rows.forEach(function(row){
+        var label = row.getAttribute('data-filter-label') || '';
+        var isExtra = row.classList.contains('filter-option-extra')
+          && !(seeMore && seeMore.classList.contains('filter-see-more-expanded'));
+        var match = q ? label.indexOf(q) !== -1 : !isExtra;
+        row.style.display = match ? 'flex' : 'none';
+      });
+      if (seeMore) seeMore.style.display = q ? 'none' : '';
+    }
+    input.addEventListener('input', render);
+  });
+}
+
 function initFilterSidebar(){
   document.querySelectorAll('.filter-group').forEach(function(group){
     group.querySelectorAll('input[type=checkbox]').forEach(function(cb){
@@ -248,6 +272,7 @@ function initTenderFilters(){
   var search = document.getElementById('tender-search');
   if (search) search.addEventListener('input', applyFilters);
   initFilterSidebar();
+  initFilterSearchBoxes();
   ['tender-published-from', 'tender-published-to', 'tender-deadline-from', 'tender-deadline-to'].forEach(function(id){
     var el = document.getElementById(id);
     if (el) el.addEventListener('change', applyFilters);
@@ -375,6 +400,58 @@ function initSupabaseAuth(){
   initAuthModalControls();
   initRegisterPageForm();
   initSubmitPageForm();
+  initDemoPageForm();
+  initBidSupportPageForm();
+}
+
+function initContactMessageForm(formId, errId, btnId, sentId, requestType, submittingLabel, defaultLabel){
+  // Shared handler for the "Contact Us" and "Request Bid Support" pages - both save straight to
+  // Supabase (table "contact_messages", no sign-up step), same pattern as the requirement form above.
+  // run_supabase_contact_messages() in lbdb.py pulls these into the "CONTACT MESSAGES" sheet.
+  var form = document.getElementById(formId);
+  if (!form) return;
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var errEl = document.getElementById(errId);
+    var btn = document.getElementById(btnId);
+    errEl.textContent = '';
+    var fd = new FormData(form);
+    var name = fd.get('name');
+    var email = fd.get('email');
+    if (!name || !email) return;
+
+    btn.disabled = true;
+    btn.textContent = submittingLabel;
+
+    sbClient.from('contact_messages').insert({
+      request_type: requestType,
+      name: name,
+      email: email,
+      company: fd.get('company') || null,
+      message: fd.get('message') || null
+    }).then(function(res){
+      btn.disabled = false;
+      btn.textContent = defaultLabel;
+      if (res && res.error) { errEl.textContent = res.error.message || 'Something went wrong - please try again.'; return; }
+      form.style.display = 'none';
+      var sent = document.getElementById(sentId);
+      if (sent) sent.style.display = '';
+    }).catch(function(err){
+      btn.disabled = false;
+      btn.textContent = defaultLabel;
+      errEl.textContent = (err && err.message) || 'Something went wrong - please try again.';
+    });
+  });
+}
+
+function initDemoPageForm(){
+  initContactMessageForm('demo-page-form', 'demo-page-error', 'demo-page-submit', 'demo-page-sent',
+    'General', 'Sending...', 'Send Message');
+}
+
+function initBidSupportPageForm(){
+  initContactMessageForm('bidsupport-page-form', 'bidsupport-page-error', 'bidsupport-page-submit', 'bidsupport-page-sent',
+    'Bid Support', 'Sending...', 'Send Request');
 }
 
 function initRegisterPageForm(){
@@ -676,13 +753,16 @@ function initExploreDateForm(){
 function init(){ initCustomSelects(); initTenderFilters(); initOppModal(); initFileDropZones(); initSupabaseAuth(); initExploreChipSearch(); initExploreDateForm(); initAgencyTicker(); }
 
 function initAgencyTicker(){
+  // Each entry is [rawAgencyName, displayLabel, count] - clicking one jumps to that agency's live
+  // opportunities (tenders.html?agency=... is already picked up by checkFilterValue() on page load).
   var track = document.getElementById('agency-ticker-track');
   var data = window.BEGLOBAL_AGENCY_TICKER;
   if (!track || !data || !data.length) return;
   var span = document.createElement('span');
   var items = data.map(function(d){
-    span.textContent = d[0] + ' (' + Number(d[1]).toLocaleString() + ')';
-    return '<span class="agency-ticker-item">' + span.innerHTML + '</span>';
+    span.textContent = d[1] + ' (' + Number(d[2]).toLocaleString() + ')';
+    var href = 'tenders.html?agency=' + encodeURIComponent(d[0]);
+    return '<a class="agency-ticker-item" href="' + href + '">' + span.innerHTML + '</a>';
   }).join('');
   // Duplicated once back-to-back so the continuous -50% translateX loop has no visible seam.
   track.innerHTML = items + items;
