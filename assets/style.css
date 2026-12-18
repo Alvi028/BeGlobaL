@@ -12,7 +12,7 @@ a { color: inherit; }
 .agency-ticker { flex: 1; min-width: 0; overflow: hidden; margin: 0 28px; position: relative;
   -webkit-mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 10%, #000 90%, transparent); }
-.agency-ticker-track { display: flex; width: max-content; white-space: nowrap; animation: agency-ticker-scroll 34s linear infinite; }
+.agency-ticker-track { display: flex; width: max-content; white-space: nowrap; animation: agency-ticker-scroll 60s linear infinite; }
 .agency-ticker-item { display: inline-block; padding: 0 30px; font-size: 13px; font-weight: 600; color: var(--muted); }
 @keyframes agency-ticker-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .main-nav { display: flex; align-items: center; gap: 24px; font-size: 15px; font-weight: 500; }

@@ -374,6 +374,7 @@ function initSupabaseAuth(){
   }
   initAuthModalControls();
   initRegisterPageForm();
+  initSubmitPageForm();
 }
 
 function initRegisterPageForm(){
@@ -403,9 +404,28 @@ function initRegisterPageForm(){
     meta.consent = !!fd.get('consent');
     btn.disabled = true;
     btn.textContent = 'Sending...';
-    sbClient.auth.signInWithOtp({
-      email: email,
-      options: { data: meta, emailRedirectTo: window.location.href, shouldCreateUser: true }
+
+    // Uploaded before the account even exists (signInWithOtp only sends the magic link - the account
+    // isn't created/confirmed yet), so this goes to Storage directly with the anon key, the same way
+    // the "Submit a Requirement" form's attachments do. The path/name are passed through as metadata and
+    // picked up by run_supabase_suppliers() once the supplier clicks their confirmation email.
+    var fileInput = document.getElementById('register-page-file-input');
+    var files = (fileInput && fileInput.files) ? Array.prototype.slice.call(fileInput.files) : [];
+    function uploadOne(file){
+      var path = Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + file.name;
+      return sbClient.storage.from(window.SUPPLIER_DOCS_BUCKET).upload(path, file).then(function(res){
+        if (res.error) throw res.error;
+        return { path: path, name: file.name };
+      });
+    }
+
+    Promise.all(files.map(uploadOne)).then(function(uploaded){
+      meta.document_paths = uploaded.length ? uploaded.map(function(u){ return u.path; }).join(', ') : '';
+      meta.document_names = uploaded.length ? uploaded.map(function(u){ return u.name; }).join(', ') : '';
+      return sbClient.auth.signInWithOtp({
+        email: email,
+        options: { data: meta, emailRedirectTo: window.location.href, shouldCreateUser: true }
+      });
     }).then(function(res){
       btn.disabled = false;
       btn.textContent = 'Submit Registration';
@@ -417,6 +437,69 @@ function initRegisterPageForm(){
         var emailEl = document.getElementById('register-page-sent-email');
         if (emailEl) emailEl.textContent = email;
       }
+    }).catch(function(err){
+      btn.disabled = false;
+      btn.textContent = 'Submit Registration';
+      errEl.textContent = (err && err.message) || 'Something went wrong uploading your document(s) - please try again.';
+    });
+  });
+}
+
+function initSubmitPageForm(){
+  // The main "Submit a Requirement" page's own form, saved straight to Supabase (table "requirements") -
+  // no sign-up/email step needed here, unlike the supplier form above, since a buyer only submits once
+  // and your team reviews it by hand (run_supabase_requirements() in lbdb.py pulls these into sheet 2).
+  var form = document.getElementById('submit-page-form');
+  if (!form) return;
+  form.addEventListener('submit', function(e){
+    e.preventDefault();
+    var errEl = document.getElementById('submit-page-error');
+    var btn = document.getElementById('submit-page-submit');
+    errEl.textContent = '';
+    var fd = new FormData(form);
+    var orgName = fd.get('organization_name');
+    var email = fd.get('contact_email');
+    if (!orgName || !email) return;
+    var country = (document.getElementById('field-submitpage-country') || {}).value || '';
+    var sector = (document.getElementById('field-submitpage-sector') || {}).value || '';
+    var fileInput = document.getElementById('submit-page-file-input');
+    var files = (fileInput && fileInput.files) ? Array.prototype.slice.call(fileInput.files) : [];
+
+    btn.disabled = true;
+    btn.textContent = 'Sending...';
+
+    function uploadOne(file){
+      var path = Date.now() + '_' + Math.random().toString(36).slice(2) + '_' + file.name;
+      return sbClient.storage.from(window.REQUIREMENTS_BUCKET).upload(path, file).then(function(res){
+        if (res.error) throw res.error;
+        return { path: path, name: file.name };
+      });
+    }
+
+    Promise.all(files.map(uploadOne)).then(function(uploaded){
+      return sbClient.from('requirements').insert({
+        organization_name: orgName,
+        contact_email: email,
+        tender_title: fd.get('tender_title') || null,
+        description: fd.get('description') || null,
+        country: country || null,
+        sector: sector || null,
+        deadline: fd.get('deadline') || null,
+        source_link: fd.get('source_link') || null,
+        attachments: uploaded.length ? uploaded.map(function(u){ return u.path; }).join(', ') : null,
+        attachment_names: uploaded.length ? uploaded.map(function(u){ return u.name; }).join(', ') : null
+      });
+    }).then(function(res){
+      btn.disabled = false;
+      btn.textContent = 'Submit for Review';
+      if (res && res.error) { errEl.textContent = res.error.message || 'Something went wrong - please try again.'; return; }
+      form.style.display = 'none';
+      var sent = document.getElementById('submit-page-sent');
+      if (sent) sent.style.display = '';
+    }).catch(function(err){
+      btn.disabled = false;
+      btn.textContent = 'Submit for Review';
+      errEl.textContent = (err && err.message) || 'Something went wrong uploading your file(s) - please try again.';
     });
   });
 }
@@ -603,6 +686,11 @@ function initAgencyTicker(){
   }).join('');
   // Duplicated once back-to-back so the continuous -50% translateX loop has no visible seam.
   track.innerHTML = items + items;
+  // Pace the scroll by the actual content width so it reads at one steady, legible speed no
+  // matter how many agencies are listed - a fixed duration would race by once there are hundreds.
+  var halfWidth = track.scrollWidth / 2;
+  var PIXELS_PER_SECOND = 28;   // slow, easy-to-read pace
+  track.style.animationDuration = Math.max(30, halfWidth / PIXELS_PER_SECOND) + 's';
 }
 if (document.readyState === 'loading') { document.addEventListener('DOMContentLoaded', init); } else { init(); }
 })();
